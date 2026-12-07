@@ -11,6 +11,21 @@ class Cuenta {
   const Cuenta({required this.usuario, required this.token});
 }
 
+/// Un renglón del ranking.
+class FilaRanking {
+  final int puesto;
+  final String usuario;
+  final int elo;
+  final int partidas;
+
+  const FilaRanking({
+    required this.puesto,
+    required this.usuario,
+    required this.elo,
+    required this.partidas,
+  });
+}
+
 class ErrorCuenta implements Exception {
   final String clave;
   final String mensaje;
@@ -44,6 +59,25 @@ class ClienteCuentas {
 
   Future<void> cerrarSesion(String token) async {
     await _pedir('DELETE', '/sesion', token: token);
+  }
+
+  Future<List<FilaRanking>> ranking() async {
+    final json = await _pedir('GET', '/ranking');
+    return [
+      for (final fila in (json['ranking'] as List? ?? const []))
+        if (fila case {
+          'puesto': final int puesto,
+          'usuario': final String usuario,
+          'elo': final int elo,
+          'partidas': final int partidas,
+        })
+          FilaRanking(
+            puesto: puesto,
+            usuario: usuario,
+            elo: elo,
+            partidas: partidas,
+          ),
+    ];
   }
 
   void cerrar() => _http.close();

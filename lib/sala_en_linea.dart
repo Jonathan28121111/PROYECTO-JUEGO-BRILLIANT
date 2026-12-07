@@ -20,6 +20,9 @@ class JugadorEnLinea {
 
   final int? segundosGracia;
 
+  /// Su Elo en el ranking. Null si el servidor no lleva ranking.
+  final int? elo;
+
   const JugadorEnLinea({
     required this.usuario,
     this.conectado = true,
@@ -32,6 +35,7 @@ class JugadorEnLinea {
     this.zonas = const {},
     this.casillas = const {},
     this.segundosGracia,
+    this.elo,
   });
 
   bool get yaJugo => jugoRonda || terminado || fuera;
@@ -56,14 +60,46 @@ class JugadorEnLinea {
           zona: value,
     },
     segundosGracia: json['segundosGracia'] as int?,
+    elo: json['elo'] as int?,
   );
+}
+
+/// Cuánto cambió el Elo de alguien con la partida.
+class CambioElo {
+  final int antes;
+  final int despues;
+
+  const CambioElo(this.antes, this.despues);
+
+  int get diferencia => despues - antes;
+
+  /// "+16", "−16" o "±0".
+  String get texto => switch (diferencia) {
+    > 0 => '+$diferencia',
+    < 0 => '−${-diferencia}',
+    _ => '±0',
+  };
 }
 
 class ResultadoEnLinea {
   final String? ganador;
   final MotivoFinal motivo;
 
-  const ResultadoEnLinea({required this.ganador, required this.motivo});
+  /// Usuario -> su cambio de Elo. Vacío si la partida no contó.
+  final Map<String, CambioElo> elo;
+
+  const ResultadoEnLinea({
+    required this.ganador,
+    required this.motivo,
+    this.elo = const {},
+  });
+
+  CambioElo? eloDe(String usuario) {
+    for (final MapEntry(:key, :value) in elo.entries) {
+      if (key.toLowerCase() == usuario.toLowerCase()) return value;
+    }
+    return null;
+  }
 }
 
 class SalaEnLinea {
@@ -125,6 +161,15 @@ class SalaEnLinea {
           : ResultadoEnLinea(
               ganador: resultado['ganador'] as String?,
               motivo: MotivoFinal.values.byName(resultado['motivo'] as String),
+              elo: {
+                for (final MapEntry(:key, :value)
+                    in (resultado['elo'] as Map? ?? const {}).entries)
+                  if (value case {
+                    'antes': final int antes,
+                    'despues': final int despues,
+                  })
+                    '$key': CambioElo(antes, despues),
+              },
             ),
     );
   }

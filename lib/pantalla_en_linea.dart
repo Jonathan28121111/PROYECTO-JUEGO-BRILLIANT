@@ -12,6 +12,7 @@ import 'dados.dart';
 import 'nivel.dart';
 import 'pantalla_anclas.dart';
 import 'pantalla_niveles.dart';
+import 'pantalla_ranking.dart';
 import 'partida_bloc.dart';
 import 'sala_en_linea.dart';
 import 'sesion_bloc.dart';
@@ -756,6 +757,45 @@ class _LobbyState extends State<Lobby> {
                 'la sala de otra persona.',
                 style: _cuerpo.copyWith(color: _secundario),
               ),
+              if (estado.elo case final elo?) ...[
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 16,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text.rich(
+                      key: const Key('mi_elo'),
+                      TextSpan(
+                        text: 'Tu Elo: ',
+                        children: [
+                          TextSpan(
+                            text: '$elo',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: _texto,
+                            ),
+                          ),
+                        ],
+                      ),
+                      style: _cuerpo.copyWith(color: _secundario),
+                    ),
+                    OutlinedButton.icon(
+                      key: const Key('boton_ranking'),
+                      icon: const Icon(Icons.leaderboard_outlined, size: 20),
+                      label: const Text('Ver ranking'),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => PantallaRanking(
+                            cliente: context.read<SesionBloc>().cliente,
+                            usuario: bloc.usuario,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
               if (!estado.conectado) ...[
                 const SizedBox(height: 12),
                 const _Estado(
@@ -1034,6 +1074,7 @@ class SalaDeEspera extends StatelessWidget {
                     jugador.usuario.toLowerCase() == bloc.usuario.toLowerCase(),
                 anfitrion: sala.esAnfitrion(jugador.usuario),
                 listo: jugador.preparado,
+                elo: jugador.elo,
               ),
             if (!completa)
               const _Estado(icono: _Girando(), texto: 'Esperando a tu rival…'),
@@ -1129,12 +1170,14 @@ class _FilaJugador extends StatelessWidget {
   final bool esTu;
   final bool anfitrion;
   final bool listo;
+  final int? elo;
 
   const _FilaJugador({
     required this.nombre,
     required this.esTu,
     required this.anfitrion,
     this.listo = false,
+    this.elo,
   });
 
   @override
@@ -1152,6 +1195,14 @@ class _FilaJugador extends StatelessWidget {
                   const TextSpan(
                     text: '  (tú)',
                     style: TextStyle(color: _secundario),
+                  ),
+                if (elo != null)
+                  TextSpan(
+                    text: '  ·  $elo',
+                    style: const TextStyle(
+                      color: _secundario,
+                      fontWeight: FontWeight.w400,
+                    ),
                   ),
               ],
             ),
@@ -2000,6 +2051,25 @@ class ResultadoPartida extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(detalle, style: _cuerpo.copyWith(color: _secundario)),
+        if (resultado?.eloDe(usuario) case final cambio?) ...[
+          const SizedBox(height: 8),
+          Text.rich(
+            key: const Key('cambio_mi_elo'),
+            TextSpan(
+              text: 'Tu Elo: ${cambio.antes} → ',
+              children: [
+                TextSpan(
+                  text: '${cambio.despues} (${cambio.texto})',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: _colorCambio(cambio),
+                  ),
+                ),
+              ],
+            ),
+            style: _cuerpo.copyWith(color: _secundario),
+          ),
+        ],
         const SizedBox(height: 24),
         _Lista(
           filas: [
@@ -2030,6 +2100,20 @@ class ResultadoPartida extends StatelessWidget {
                     '${j.puntos} pts',
                     style: _cuerpo.copyWith(fontWeight: FontWeight.w600),
                   ),
+                  if (resultado?.eloDe(j.usuario) case final cambio?)
+                    SizedBox(
+                      width: 56,
+                      child: Text(
+                        cambio.texto,
+                        key: Key('cambio_elo_${j.usuario}'),
+                        textAlign: TextAlign.end,
+                        style: _apoyo.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: _colorCambio(cambio),
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
                 ],
               ),
           ],
@@ -2052,6 +2136,12 @@ class ResultadoPartida extends StatelessWidget {
     );
   }
 }
+
+Color _colorCambio(CambioElo cambio) => switch (cambio.diferencia) {
+  > 0 => _verde,
+  < 0 => _rojo,
+  _ => _secundario,
+};
 
 class CuentaRegresiva extends StatefulWidget {
   final int? segundos;
