@@ -138,6 +138,10 @@ class PartidaState {
   final List<EventoZona> eventos;
   final int numeroEventos;
 
+  /// Mi Elo en el ranking, según el servidor. Null si el servidor no lleva
+  /// ranking.
+  final int? elo;
+
   const PartidaState({
     this.conexion = EstadoConexion.conectando,
     this.sala,
@@ -153,6 +157,7 @@ class PartidaState {
     this.errorCodigo,
     this.eventos = const [],
     this.numeroEventos = 0,
+    this.elo,
   });
 
   bool get conectado => conexion == EstadoConexion.conectado;
@@ -175,6 +180,7 @@ class PartidaState {
     int? Function()? segundosParaReintentar,
     String? motivoExpulsion,
     String? Function()? errorCodigo,
+    int? elo,
   }) => PartidaState(
     conexion: conexion ?? this.conexion,
     sala: sala == null ? this.sala : sala(),
@@ -192,6 +198,7 @@ class PartidaState {
     errorCodigo: errorCodigo == null ? this.errorCodigo : errorCodigo(),
     eventos: eventos,
     numeroEventos: numeroEventos,
+    elo: elo ?? this.elo,
   );
 
   PartidaState conAviso(String texto, {bool error = false}) => PartidaState(
@@ -209,6 +216,7 @@ class PartidaState {
     errorCodigo: errorCodigo,
     eventos: eventos,
     numeroEventos: numeroEventos,
+    elo: elo,
   );
 
   PartidaState conEventos(List<EventoZona> nuevos) => PartidaState(
@@ -226,6 +234,7 @@ class PartidaState {
     errorCodigo: errorCodigo,
     eventos: nuevos,
     numeroEventos: numeroEventos + 1,
+    elo: elo,
   );
 }
 
@@ -261,7 +270,13 @@ class PartidaBloc extends Bloc<PartidaEvent, PartidaState> {
     on<ReintentarAhora>((_, emit) {
       if (state.conexion == EstadoConexion.conectado) return;
       if (state.conexion == EstadoConexion.expulsado) {
-        emit(PartidaState(sala: state.sala, numeroAviso: state.numeroAviso));
+        emit(
+          PartidaState(
+            sala: state.sala,
+            numeroAviso: state.numeroAviso,
+            elo: state.elo,
+          ),
+        );
       }
       _reintento?.cancel();
       add(Conectar());
@@ -384,6 +399,7 @@ class PartidaBloc extends Bloc<PartidaEvent, PartidaState> {
             conexion: EstadoConexion.conectado,
             intentos: 0,
             segundosParaReintentar: () => null,
+            elo: m['elo'] as int?,
           ),
         );
 
@@ -531,6 +547,7 @@ class PartidaBloc extends Bloc<PartidaEvent, PartidaState> {
       sala: () => sala,
       cargando: false,
       errorCodigo: () => null,
+      elo: sala.yo(usuario)?.elo,
     );
     String? aviso;
 
